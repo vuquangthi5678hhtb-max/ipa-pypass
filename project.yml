@@ -1,22 +1,24 @@
-name: BypassIP
+name: HugiemBank
 options:
-  bundleIdPrefix: com.hugiem.lab
+  bundleIdPrefix: com.hugiem
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "17.0"
 targets:
-  BypassIP:
+  HugiemBank:
     type: application
     platform: iOS
     sources:
-      - Sources
+      - path: Sources
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: HugiemBank
+        NSFaceIDUsageDescription: Xac thuc Face ID de dang nhap HugiemBank
     settings:
       base:
-        PRODUCT_NAME: "Bypass IP"
-        MARKETING_VERSION: "1.1.0"
-        CURRENT_PROJECT_VERSION: "2"
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait"
+        PRODUCT_BUNDLE_IDENTIFIER: com.hugiem.bank
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
         CODE_SIGN_IDENTITY: ""
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGNING_ALLOWED: NO
