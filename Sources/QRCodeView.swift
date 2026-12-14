@@ -85,7 +85,7 @@ struct LiveQRScannerView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ uiViewController: ScannerViewController, context: Context) {}
 
-    final class Coordinator {
+    final class Coordinator: @unchecked Sendable {
         private let onDetected: (String) -> Void
         private var lastCode: String?
 
@@ -100,7 +100,7 @@ struct LiveQRScannerView: UIViewControllerRepresentable {
         }
     }
 
-    final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
+    final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate, @unchecked Sendable {
         var onDetected: ((String) -> Void)?
         private let session = AVCaptureSession()
         private var previewLayer: AVCaptureVideoPreviewLayer?
@@ -134,8 +134,9 @@ struct LiveQRScannerView: UIViewControllerRepresentable {
             view.layer.addSublayer(layer)
             previewLayer = layer
 
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                self?.session.startRunning()
+            let captureSession = session
+            DispatchQueue.global(qos: .userInitiated).async {
+                captureSession.startRunning()
             }
         }
 
@@ -146,14 +147,15 @@ struct LiveQRScannerView: UIViewControllerRepresentable {
 
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
-            if session.isRunning {
-                DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                    self?.session.stopRunning()
+            let captureSession = session
+            if captureSession.isRunning {
+                DispatchQueue.global(qos: .userInitiated).async {
+                    captureSession.stopRunning()
                 }
             }
         }
 
-        func metadataOutput(
+        nonisolated func metadataOutput(
             _ output: AVCaptureMetadataOutput,
             didOutput metadataObjects: [AVMetadataObject],
             from connection: AVCaptureConnection
@@ -164,7 +166,9 @@ struct LiveQRScannerView: UIViewControllerRepresentable {
                   !stringValue.isEmpty else {
                 return
             }
-            onDetected?(stringValue)
+            Task { @MainActor [weak self] in
+                self?.onDetected?(stringValue)
+            }
         }
 
         private func showFallbackLabel() {
