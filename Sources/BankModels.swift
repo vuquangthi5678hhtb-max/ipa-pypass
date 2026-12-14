@@ -1,72 +1,68 @@
 import SwiftUI
 import Foundation
 
+enum ScreenTone: String, CaseIterable, Identifiable {
+    case dark = "Màn Đen"
+    case light = "Màn Trắng"
+
+    var id: String { rawValue }
+}
+
 enum BankTheme: String, CaseIterable, Identifiable {
     case darkCyan = "Cyan"
     case emerald = "Emerald"
     case violet = "Violet"
-    case pureBlack = "Đen"
-    case pureWhite = "Trắng"
 
     var id: String { rawValue }
 
-    var isLight: Bool {
-        self == .pureWhite
-    }
-
-    var primaryText: Color {
-        isLight ? Color(red: 0.08, green: 0.10, blue: 0.14) : .white
-    }
-
-    var secondaryText: Color {
-        isLight ? Color(red: 0.08, green: 0.10, blue: 0.14).opacity(0.65) : .white.opacity(0.68)
-    }
-
-    var inputBackground: Color {
-        isLight ? Color.black.opacity(0.06) : Color.black.opacity(0.26)
-    }
-
-    var dividerColor: Color {
-        isLight ? Color.black.opacity(0.1) : Color.white.opacity(0.12)
-    }
-
-    var accentColor: Color {
+    func accentColor(for tone: ScreenTone) -> Color {
         switch self {
         case .darkCyan:
-            return Color(red: 0.10, green: 0.82, blue: 0.94)
+            return tone == .light
+                ? Color(red: 0.02, green: 0.56, blue: 0.72)
+                : Color(red: 0.12, green: 0.84, blue: 0.95)
         case .emerald:
-            return Color(red: 0.14, green: 0.84, blue: 0.54)
+            return tone == .light
+                ? Color(red: 0.03, green: 0.58, blue: 0.36)
+                : Color(red: 0.16, green: 0.85, blue: 0.56)
         case .violet:
-            return Color(red: 0.65, green: 0.44, blue: 0.98)
-        case .pureBlack:
-            return Color.white
-        case .pureWhite:
-            return Color(red: 0.09, green: 0.12, blue: 0.18)
+            return tone == .light
+                ? Color(red: 0.42, green: 0.22, blue: 0.82)
+                : Color(red: 0.68, green: 0.46, blue: 0.98)
         }
     }
 
-    var cardSurface: Color {
-        switch self {
-        case .darkCyan:
-            return Color(red: 0.11, green: 0.16, blue: 0.24)
-        case .emerald:
-            return Color(red: 0.09, green: 0.18, blue: 0.15)
-        case .violet:
-            return Color(red: 0.15, green: 0.12, blue: 0.24)
-        case .pureBlack:
-            return Color(red: 0.08, green: 0.08, blue: 0.09)
-        case .pureWhite:
+    func cardSurface(for tone: ScreenTone) -> Color {
+        if tone == .light {
             return Color(red: 0.95, green: 0.96, blue: 0.98)
         }
+        switch self {
+        case .darkCyan:
+            return Color(red: 0.10, green: 0.15, blue: 0.23)
+        case .emerald:
+            return Color(red: 0.08, green: 0.17, blue: 0.14)
+        case .violet:
+            return Color(red: 0.14, green: 0.11, blue: 0.23)
+        }
     }
 
-    var backgroundGradient: LinearGradient {
+    func backgroundGradient(for tone: ScreenTone) -> LinearGradient {
+        if tone == .light {
+            return LinearGradient(
+                colors: [
+                    Color.white,
+                    Color(red: 0.91, green: 0.93, blue: 0.96)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
         switch self {
         case .darkCyan:
             return LinearGradient(
                 colors: [
-                    Color(red: 0.05, green: 0.08, blue: 0.14),
-                    Color(red: 0.08, green: 0.14, blue: 0.22)
+                    Color(red: 0.04, green: 0.07, blue: 0.12),
+                    Color(red: 0.07, green: 0.12, blue: 0.20)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -74,8 +70,8 @@ enum BankTheme: String, CaseIterable, Identifiable {
         case .emerald:
             return LinearGradient(
                 colors: [
-                    Color(red: 0.04, green: 0.10, blue: 0.08),
-                    Color(red: 0.07, green: 0.17, blue: 0.14)
+                    Color(red: 0.04, green: 0.09, blue: 0.08),
+                    Color(red: 0.06, green: 0.16, blue: 0.13)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -83,21 +79,9 @@ enum BankTheme: String, CaseIterable, Identifiable {
         case .violet:
             return LinearGradient(
                 colors: [
-                    Color(red: 0.07, green: 0.05, blue: 0.13),
-                    Color(red: 0.14, green: 0.10, blue: 0.23)
+                    Color(red: 0.06, green: 0.04, blue: 0.11),
+                    Color(red: 0.12, green: 0.09, blue: 0.20)
                 ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case .pureBlack:
-            return LinearGradient(
-                colors: [Color.black, Color(red: 0.03, green: 0.03, blue: 0.04)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case .pureWhite:
-            return LinearGradient(
-                colors: [Color.white, Color(red: 0.91, green: 0.93, blue: 0.96)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -139,7 +123,7 @@ enum QRBackgroundStyle: String, CaseIterable, Identifiable {
 enum HistoryFilter: String, CaseIterable, Identifiable {
     case all = "Tất cả"
     case credit = "Cộng tiền"
-    case debit = "Trừ / Chuyển"
+    case debit = "Chuyển tiền"
 
     var id: String { rawValue }
 }
@@ -185,6 +169,7 @@ struct TransferBill: Identifiable {
     let id = UUID()
     let referenceCode: String
     let senderAccount: String
+    let recipientName: String
     let recipientAccount: String
     let bankName: String
     let amount: Double
