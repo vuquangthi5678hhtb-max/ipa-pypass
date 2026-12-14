@@ -286,8 +286,8 @@ struct HugiemHomeView: View {
     @Binding var faceIDEnabled: Bool
     let onLogout: () -> Void
 
-    private static let balanceKey = "hgb_balance_v4"
-    private static let historyKey = "hgb_history_v4"
+    private static let balanceKey = "hgb_balance_v5"
+    private static let historyKey = "hgb_history_v5"
 
     @State private var accountNumber = "8888 2406 2026"
     @State private var balance: Double = 15_000_000
