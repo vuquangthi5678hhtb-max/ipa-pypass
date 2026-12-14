@@ -254,10 +254,13 @@ struct HugiemHomeView: View {
                 }
             }
             .onChange(of: selectedPhotoItem) { _, newItem in
+                guard let item = newItem else { return }
                 Task {
-                    if let data = try? await newItem?.loadTransferable(type: Data.self),
+                    if let data = try? await item.loadTransferable(type: Data.self),
                        let uiImg = UIImage(data: data) {
-                        await MainActor.run { avatarImage = uiImg }
+                        await MainActor.run {
+                            avatarImage = uiImg
+                        }
                     }
                 }
             }
@@ -544,8 +547,9 @@ struct HugiemHomeView: View {
                     .foregroundColor(.white)
 
                 HStack(spacing: 10) {
-                    ForEach([1_000_000.0, 5_000_000.0, 10_000_000.0], id: \.self) { preset in
-                        Button("+\(Int(preset / 1_000_000))tr") {
+                    ForEach([1_000_000, 5_000_000, 10_000_000], id: \.self) { presetMil in
+                        let preset = Double(presetMil)
+                        Button("+\(presetMil / 1_000_000)tr") {
                             balance += preset
                             recordCredit(amount: preset, note: "Cộng tiền nhanh")
                             showAddMoneySheet = false
