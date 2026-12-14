@@ -19,35 +19,18 @@ struct QRCodeBoxView: View {
     let payload: String
     let accent: Color
     var bgStyle: QRBackgroundStyle = .classicWhite
-    var showMascotBadge: Bool = true
 
     var body: some View {
         VStack(spacing: 10) {
-            ZStack(alignment: .topTrailing) {
-                if let img = generateQRCode(from: payload) {
-                    Image(uiImage: img)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 156, height: 156)
-                        .padding(12)
-                        .background(Color.white)
-                        .cornerRadius(14)
-                }
-
-                if showMascotBadge {
-                    HStack(spacing: 3) {
-                        Image(systemName: "dog.fill")
-                        Text("HGB")
-                    }
-                    .font(.system(size: 10, weight: .bold))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(accent)
-                    .foregroundColor(bgStyle == .classicWhite ? .white : .black)
-                    .clipShape(Capsule())
-                    .offset(x: 6, y: -6)
-                }
+            if let img = generateQRCode(from: payload) {
+                Image(uiImage: img)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 156, height: 156)
+                    .padding(12)
+                    .background(Color.white)
+                    .cornerRadius(14)
             }
 
             Text(payload)
@@ -186,7 +169,7 @@ struct LiveQRScannerView: UIViewControllerRepresentable {
 
         private func showFallbackLabel() {
             let label = UILabel()
-            label.text = "Không khả dụng camera trên môi trường này\nHãy chọn ảnh QR từ thư viện bên dưới"
+            label.text = "Không có camera khả dụng\nHãy chọn ảnh QR từ thư viện bên dưới"
             label.textColor = .white
             label.font = .systemFont(ofSize: 13, weight: .medium)
             label.numberOfLines = 0
