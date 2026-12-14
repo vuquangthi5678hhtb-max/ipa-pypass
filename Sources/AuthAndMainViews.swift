@@ -6,21 +6,40 @@ import UIKit
 struct HugiemBankRootView: View {
     @State private var isAuthenticated = false
     @State private var selectedTheme: BankTheme = .darkCyan
+    @State private var screenTone: ScreenTone = .dark
+
+    @AppStorage("hgb_saved_username") private var savedUsername: String = "hungiem"
+    @AppStorage("hgb_saved_password") private var savedPassword: String = "240626"
+    @AppStorage("hgb_saved_holder") private var savedHolder: String = "PHAM NGOC HUNG ANH"
+    @AppStorage("hgb_faceid_enabled") private var faceIDEnabled: Bool = true
+
+    private var isLight: Bool { screenTone == .light }
+    private var accent: Color { selectedTheme.accentColor(for: screenTone) }
+    private var primaryText: Color { isLight ? Color(red: 0.08, green: 0.10, blue: 0.14) : .white }
+    private var secondaryText: Color { isLight ? Color(red: 0.08, green: 0.10, blue: 0.14).opacity(0.65) : .white.opacity(0.68) }
 
     var body: some View {
         ZStack {
-            selectedTheme.backgroundGradient
+            selectedTheme.backgroundGradient(for: screenTone)
                 .ignoresSafeArea()
 
             if isAuthenticated {
                 HugiemHomeView(
                     theme: $selectedTheme,
+                    screenTone: $screenTone,
+                    accountHolder: $savedHolder,
+                    faceIDEnabled: $faceIDEnabled,
                     onLogout: { isAuthenticated = false }
                 )
                 .transition(.opacity)
             } else {
                 LoginView(
                     theme: $selectedTheme,
+                    screenTone: $screenTone,
+                    savedUsername: $savedUsername,
+                    savedPassword: $savedPassword,
+                    savedHolder: $savedHolder,
+                    faceIDEnabled: $faceIDEnabled,
                     onSuccess: {
                         withAnimation(.easeInOut(duration: 0.25)) {
                             isAuthenticated = true
@@ -31,124 +50,200 @@ struct HugiemBankRootView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .preferredColorScheme(selectedTheme.isLight ? .light : .dark)
+        .preferredColorScheme(isLight ? .light : .dark)
     }
 }
 
 struct LoginView: View {
     @Binding var theme: BankTheme
+    @Binding var screenTone: ScreenTone
+    @Binding var savedUsername: String
+    @Binding var savedPassword: String
+    @Binding var savedHolder: String
+    @Binding var faceIDEnabled: Bool
     let onSuccess: () -> Void
 
-    @State private var username = ""
-    @State private var password = ""
-    @State private var errorText: String?
+    @State private var isRegisterMode = false
+    @State private var fullNameInput = ""
+    @State private var usernameInput = ""
+    @State private var passwordInput = ""
+    @State private var statusMessage: String?
+    @State private var isError = false
 
-    private let validUser = "hungiem"
-    private let validPass = "240626"
+    private var isLight: Bool { screenTone == .light }
+    private var accent: Color { theme.accentColor(for: screenTone) }
+    private var surface: Color { theme.cardSurface(for: screenTone) }
+    private var primaryText: Color { isLight ? Color(red: 0.08, green: 0.10, blue: 0.14) : .white }
+    private var secondaryText: Color { isLight ? Color(red: 0.08, green: 0.10, blue: 0.14).opacity(0.65) : .white.opacity(0.68) }
 
     var body: some View {
-        VStack(spacing: 22) {
-            Spacer()
-
-            VStack(spacing: 10) {
-                ZStack(alignment: .bottomTrailing) {
-                    Circle()
-                        .fill(theme.accentColor.opacity(0.18))
-                        .frame(width: 82, height: 82)
-                    Image(systemName: "building.columns.fill")
-                        .font(.system(size: 34))
-                        .foregroundColor(theme.accentColor)
-
-                    Image(systemName: "dog.fill")
-                        .font(.system(size: 13, weight: .bold))
-                        .padding(6)
-                        .background(theme.accentColor)
-                        .foregroundColor(theme.isLight ? .white : .black)
-                        .clipShape(Circle())
-                        .offset(x: 4, y: 4)
-                }
-
-                Text("HugiemBank")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundColor(theme.primaryText)
-
-                Text("Linh thú hộ mệnh: Cún Vàng • TK: hungiem")
-                    .font(.caption.monospaced())
-                    .foregroundColor(theme.secondaryText)
-            }
-
-            VStack(spacing: 12) {
-                TextField("Tên đăng nhập", text: $username)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(13)
-                    .background(theme.cardSurface)
-                    .cornerRadius(12)
-                    .foregroundColor(theme.primaryText)
-
-                SecureField("Mật khẩu", text: $password)
-                    .padding(13)
-                    .background(theme.cardSurface)
-                    .cornerRadius(12)
-                    .foregroundColor(theme.primaryText)
-
-                if let errorText {
-                    Text(errorText)
-                        .font(.footnote)
-                        .foregroundColor(.red)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-
-                Button(action: checkCredentials) {
-                    Text("Đăng nhập")
-                        .font(.subheadline.bold())
-                        .frame(maxWidth: .infinity)
-                        .padding(13)
-                        .background(theme.accentColor)
-                        .foregroundColor(theme.isLight ? .white : .black)
-                        .cornerRadius(12)
-                }
-
-                Button(action: authenticateWithFaceID) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "faceid")
-                        Text("Đăng nhập bằng Face ID")
+        ScrollView {
+            VStack(spacing: 18) {
+                HStack {
+                    Spacer()
+                    Picker("Màn hình", selection: $screenTone) {
+                        ForEach(ScreenTone.allCases) { tone in
+                            Text(tone.rawValue).tag(tone)
+                        }
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(12)
-                    .background(theme.cardSurface)
-                    .foregroundColor(theme.primaryText)
-                    .cornerRadius(12)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(theme.accentColor.opacity(0.45), lineWidth: 1)
-                    )
+                    .pickerStyle(.segmented)
+                    .frame(width: 190)
+                }
+
+                VStack(spacing: 8) {
+                    ZStack {
+                        Circle()
+                            .fill(accent.opacity(0.16))
+                            .frame(width: 72, height: 72)
+                        Image(systemName: "building.columns.fill")
+                            .font(.system(size: 30))
+                            .foregroundColor(accent)
+                    }
+
+                    Text("HugiemBank")
+                        .font(.system(size: 26, weight: .bold))
+                        .foregroundColor(primaryText)
+
+                    Text("Tài khoản hiện tại: \(savedUsername)")
+                        .font(.caption.monospaced())
+                        .foregroundColor(secondaryText)
+                }
+
+                Picker("Chế độ", selection: $isRegisterMode) {
+                    Text("Đăng nhập").tag(false)
+                    Text("Tạo tài khoản").tag(true)
+                }
+                .pickerStyle(.segmented)
+
+                VStack(spacing: 12) {
+                    if isRegisterMode {
+                        TextField("Họ và tên chủ tài khoản", text: $fullNameInput)
+                            .textInputAutocapitalization(.words)
+                            .padding(13)
+                            .background(surface)
+                            .cornerRadius(12)
+                            .foregroundColor(primaryText)
+                    }
+
+                    TextField("Tên đăng nhập", text: $usernameInput)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .padding(13)
+                        .background(surface)
+                        .cornerRadius(12)
+                        .foregroundColor(primaryText)
+
+                    SecureField("Mật khẩu", text: $passwordInput)
+                        .padding(13)
+                        .background(surface)
+                        .cornerRadius(12)
+                        .foregroundColor(primaryText)
+
+                    if isRegisterMode {
+                        Toggle(isOn: $faceIDEnabled) {
+                            Text("Bật mở khoá bằng Face ID cho tài khoản này")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(primaryText)
+                        }
+                        .tint(accent)
+                        .padding(12)
+                        .background(surface)
+                        .cornerRadius(12)
+                    }
+
+                    if let msg = statusMessage {
+                        Text(msg)
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(isError ? .red : .green)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    Button(action: isRegisterMode ? createAccount : checkCredentials) {
+                        Text(isRegisterMode ? "Tạo tài khoản & Mở Face ID" : "Đăng nhập")
+                            .font(.subheadline.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(13)
+                            .background(accent)
+                            .foregroundColor(isLight ? .white : .black)
+                            .cornerRadius(12)
+                    }
+
+                    if !isRegisterMode {
+                        Button(action: authenticateWithFaceID) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "faceid")
+                                Text("Mở bằng Face ID")
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(12)
+                            .background(surface)
+                            .foregroundColor(primaryText)
+                            .cornerRadius(12)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(accent.opacity(0.45), lineWidth: 1)
+                            )
+                        }
+                    }
                 }
             }
-            .padding(.horizontal, 20)
-
-            Spacer()
+            .padding(18)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func createAccount() {
+        let u = usernameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let p = passwordInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let h = fullNameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !u.isEmpty, !p.isEmpty else {
+            isError = true
+            statusMessage = "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu."
+            return
+        }
+
+        savedUsername = u
+        savedPassword = p
+        if !h.isEmpty {
+            savedHolder = h.uppercased()
+        }
+        isError = false
+        statusMessage = "Đã lưu tài khoản \(u)."
+
+        if faceIDEnabled {
+            authenticateWithFaceID()
+        } else {
+            onSuccess()
+        }
+    }
+
     private func checkCredentials() {
-        let u = username.trimmingCharacters(in: .whitespacesAndNewlines)
-        if u == validUser && password == validPass {
-            errorText = nil
+        let u = usernameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        if u == savedUsername && passwordInput == savedPassword {
+            isError = false
+            statusMessage = nil
             onSuccess()
         } else {
-            errorText = "Sai tên đăng nhập hoặc mật khẩu."
+            isError = true
+            statusMessage = "Sai tên đăng nhập hoặc mật khẩu."
         }
     }
 
     private func authenticateWithFaceID() {
+        guard faceIDEnabled else {
+            isError = true
+            statusMessage = "Chưa bật Face ID cho tài khoản này."
+            return
+        }
+
         let context = LAContext()
         var authError: NSError?
 
         guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &authError) else {
-            errorText = authError?.localizedDescription ?? "Thiết bị chưa bật sinh trắc học."
+            isError = true
+            statusMessage = authError?.localizedDescription ?? "Thiết bị chưa bật sinh trắc học."
             return
         }
 
@@ -158,10 +253,12 @@ struct LoginView: View {
         ) { success, err in
             DispatchQueue.main.async {
                 if success {
-                    errorText = nil
+                    isError = false
+                    statusMessage = nil
                     onSuccess()
                 } else {
-                    errorText = err?.localizedDescription ?? "Xác thực Face ID thất bại."
+                    isError = true
+                    statusMessage = err?.localizedDescription ?? "Xác thực Face ID thất bại."
                 }
             }
         }
@@ -170,16 +267,17 @@ struct LoginView: View {
 
 struct HugiemHomeView: View {
     @Binding var theme: BankTheme
+    @Binding var screenTone: ScreenTone
+    @Binding var accountHolder: String
+    @Binding var faceIDEnabled: Bool
     let onLogout: () -> Void
 
-    private static let balanceKey = "hgb_balance_v1"
-    private static let historyKey = "hgb_history_v1"
+    private static let balanceKey = "hgb_balance_v2"
+    private static let historyKey = "hgb_history_v2"
 
-    @State private var accountHolder = "PHAM NGOC HUNG ANH"
     @State private var accountNumber = "8888 2406 2026"
     @State private var balance: Double = 15_000_000
     @State private var hideBalance = false
-    @State private var showMascot = true
 
     @State private var selectedPhotoItem: PhotosPickerItem?
     @State private var avatarImage: UIImage?
@@ -188,11 +286,12 @@ struct HugiemHomeView: View {
     @State private var detectedQRResult: String?
 
     @State private var showAddMoneySheet = false
-    @State private var showSubtractMoneySheet = false
-    @State private var moneyDeltaInput = ""
-    @State private var moneyDeltaNote = ""
+    @State private var showTransferSheet = false
+    @State private var addMoneyInput = ""
+    @State private var addMoneyNote = ""
 
     @State private var targetBank = "MB Bank"
+    @State private var targetRecipientName = ""
     @State private var targetAccount = ""
     @State private var targetAmountText = ""
     @State private var targetNote = ""
@@ -220,6 +319,14 @@ struct HugiemHomeView: View {
         )
     ]
 
+    private var isLight: Bool { screenTone == .light }
+    private var accent: Color { theme.accentColor(for: screenTone) }
+    private var surface: Color { theme.cardSurface(for: screenTone) }
+    private var primaryText: Color { isLight ? Color(red: 0.08, green: 0.10, blue: 0.14) : .white }
+    private var secondaryText: Color { isLight ? Color(red: 0.08, green: 0.10, blue: 0.14).opacity(0.65) : .white.opacity(0.68) }
+    private var inputBg: Color { isLight ? Color.black.opacity(0.06) : Color.black.opacity(0.28) }
+    private var dividerColor: Color { isLight ? Color.black.opacity(0.1) : Color.white.opacity(0.12) }
+
     private var filteredHistory: [BankTransaction] {
         switch historyFilter {
         case .all:
@@ -234,7 +341,7 @@ struct HugiemHomeView: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
-                theme.backgroundGradient
+                theme.backgroundGradient(for: screenTone)
                     .ignoresSafeArea()
 
                 ScrollView {
@@ -242,12 +349,11 @@ struct HugiemHomeView: View {
                         headerSection
                         balanceCard
                         quickActionsRow
-                        customizeSection
-                        transferSection
+                        settingsSection
                         historySection
                     }
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 12)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -255,7 +361,6 @@ struct HugiemHomeView: View {
                     HStack(spacing: 10) {
                         Image(systemName: banner.isCredit ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
                             .foregroundColor(banner.isCredit ? .green : .red)
-                            .font(.body)
                         Text(banner.text)
                             .font(.caption.weight(.semibold))
                             .foregroundColor(.white)
@@ -271,10 +376,6 @@ struct HugiemHomeView: View {
                     }
                     .padding(12)
                     .background(banner.isCredit ? Color(red: 0.06, green: 0.22, blue: 0.14) : Color(red: 0.24, green: 0.07, blue: 0.09))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke((banner.isCredit ? Color.green : Color.red).opacity(0.5), lineWidth: 1)
-                    )
                     .cornerRadius(12)
                     .padding(.horizontal, 14)
                     .padding(.top, 6)
@@ -294,7 +395,7 @@ struct HugiemHomeView: View {
                             Text("STK")
                         }
                         .font(.caption.bold())
-                        .foregroundColor(theme.accentColor)
+                        .foregroundColor(accent)
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -302,7 +403,7 @@ struct HugiemHomeView: View {
                         onLogout()
                     }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundColor(accent)
                 }
             }
             .onAppear {
@@ -332,10 +433,10 @@ struct HugiemHomeView: View {
                 }
             }
             .sheet(isPresented: $showAddMoneySheet) {
-                deltaMoneySheetView(isAdding: true)
+                addMoneySheetView
             }
-            .sheet(isPresented: $showSubtractMoneySheet) {
-                deltaMoneySheetView(isAdding: false)
+            .sheet(isPresented: $showTransferSheet) {
+                transferSheetView
             }
             .sheet(isPresented: $showQRToolsSheet) {
                 qrToolsSheetView
@@ -355,22 +456,22 @@ struct HugiemHomeView: View {
                         Image(uiImage: avatarImage)
                             .resizable()
                             .scaledToFill()
-                            .frame(width: 50, height: 50)
+                            .frame(width: 48, height: 48)
                             .clipShape(Circle())
                     } else {
                         Circle()
-                            .fill(theme.accentColor.opacity(0.2))
-                            .frame(width: 50, height: 50)
+                            .fill(accent.opacity(0.18))
+                            .frame(width: 48, height: 48)
                             .overlay(
                                 Text("H")
-                                    .font(.title3.bold())
-                                    .foregroundColor(theme.accentColor)
+                                    .font(.headline.bold())
+                                    .foregroundColor(accent)
                             )
                     }
 
                     Image(systemName: "camera.circle.fill")
-                        .foregroundColor(theme.primaryText)
-                        .background(Circle().fill(theme.cardSurface))
+                        .foregroundColor(primaryText)
+                        .background(Circle().fill(surface))
                         .font(.caption)
                 }
             }
@@ -378,124 +479,91 @@ struct HugiemHomeView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Xin chào,")
                     .font(.caption2)
-                    .foregroundColor(theme.secondaryText)
+                    .foregroundColor(secondaryText)
                 Text(accountHolder)
                     .font(.subheadline.bold())
-                    .foregroundColor(theme.primaryText)
+                    .foregroundColor(primaryText)
                     .lineLimit(1)
             }
 
             Spacer()
-
-            if showMascot {
-                HStack(spacing: 5) {
-                    Image(systemName: "dog.fill")
-                        .font(.caption)
-                    Text("Cún")
-                        .font(.caption2.bold())
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(theme.accentColor.opacity(0.18))
-                .foregroundColor(theme.accentColor)
-                .clipShape(Capsule())
-            }
         }
     }
 
     private var balanceCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("STK: \(accountNumber)")
                     .font(.caption.monospaced())
-                    .foregroundColor(theme.secondaryText)
+                    .foregroundColor(secondaryText)
                 Spacer()
                 Button {
                     hideBalance.toggle()
                 } label: {
                     Image(systemName: hideBalance ? "eye.slash" : "eye")
                         .font(.subheadline)
-                        .foregroundColor(theme.accentColor)
+                        .foregroundColor(accent)
                 }
             }
 
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Số dư khả dụng")
-                        .font(.caption2)
-                        .foregroundColor(theme.secondaryText)
+            Text("Số dư khả dụng")
+                .font(.caption2)
+                .foregroundColor(secondaryText)
 
-                    Text(hideBalance ? "••••••••" : CurrencyFormatter.vnd(balance))
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                        .foregroundColor(theme.primaryText)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                }
-
-                Spacer()
-
-                if showMascot {
-                    Image(systemName: "dog.fill")
-                        .font(.system(size: 28))
-                        .foregroundColor(theme.accentColor.opacity(0.85))
-                        .padding(10)
-                        .background(theme.inputBackground)
-                        .clipShape(Circle())
-                }
-            }
+            Text(hideBalance ? "••••••••" : CurrencyFormatter.vnd(balance))
+                .font(.system(size: 21, weight: .bold, design: .rounded))
+                .foregroundColor(primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(theme.cardSurface)
+        .background(surface)
         .cornerRadius(16)
         .overlay(
             RoundedRectangle(cornerRadius: 16)
-                .stroke(theme.accentColor.opacity(0.35), lineWidth: 1)
+                .stroke(accent.opacity(0.35), lineWidth: 1)
         )
     }
 
     private var quickActionsRow: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Button {
-                    moneyDeltaInput = ""
-                    moneyDeltaNote = ""
+                    addMoneyInput = ""
+                    addMoneyNote = ""
                     showAddMoneySheet = true
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 6) {
                         Image(systemName: "plus.circle.fill")
                         Text("Cộng tiền")
                     }
                     .font(.caption.bold())
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
-                    .padding(.horizontal, 6)
-                    .background(theme.accentColor)
-                    .foregroundColor(theme.isLight ? .white : .black)
+                    .padding(.vertical, 12)
+                    .background(accent)
+                    .foregroundColor(isLight ? .white : .black)
                     .cornerRadius(12)
                 }
 
                 Button {
-                    moneyDeltaInput = ""
-                    moneyDeltaNote = ""
-                    showSubtractMoneySheet = true
+                    showTransferSheet = true
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "minus.circle.fill")
-                        Text("Trừ tiền")
+                    HStack(spacing: 6) {
+                        Image(systemName: "paperplane.fill")
+                        Text("Chuyển tiền")
                     }
                     .font(.caption.bold())
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
-                    .padding(.horizontal, 6)
-                    .background(Color.red.opacity(0.18))
-                    .foregroundColor(.red)
+                    .padding(.vertical, 12)
+                    .background(surface)
+                    .foregroundColor(primaryText)
                     .cornerRadius(12)
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
-                            .stroke(Color.red.opacity(0.45), lineWidth: 1)
+                            .stroke(accent.opacity(0.45), lineWidth: 1)
                     )
                 }
             }
@@ -513,128 +581,86 @@ struct HugiemHomeView: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 11)
-                .background(theme.cardSurface)
-                .foregroundColor(theme.primaryText)
+                .background(surface)
+                .foregroundColor(primaryText)
                 .cornerRadius(12)
                 .overlay(
                     RoundedRectangle(cornerRadius: 12)
-                        .stroke(theme.accentColor.opacity(0.35), lineWidth: 1)
+                        .stroke(accent.opacity(0.3), lineWidth: 1)
                 )
             }
         }
     }
 
-    private var customizeSection: some View {
+    private var settingsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Giao diện, Linh thú & Ảnh")
-                    .font(.subheadline.bold())
-                    .foregroundColor(theme.primaryText)
-                Spacer()
-                Toggle(isOn: $showMascot) {
-                    Text("Linh thú chó")
-                        .font(.caption2)
-                        .foregroundColor(theme.secondaryText)
-                }
-                .labelsHidden()
-            }
+            Text("Cài đặt hiển thị & bảo mật")
+                .font(.subheadline.bold())
+                .foregroundColor(primaryText)
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+            Picker("Chế độ màn hình", selection: $screenTone) {
+                ForEach(ScreenTone.allCases) { tone in
+                    Text(tone.rawValue).tag(tone)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            HStack(spacing: 8) {
                 ForEach(BankTheme.allCases) { item in
+                    let itemAccent = item.accentColor(for: screenTone)
                     Button {
                         withAnimation { theme = item }
                     } label: {
                         HStack(spacing: 5) {
                             Circle()
-                                .fill(item.accentColor)
+                                .fill(itemAccent)
                                 .frame(width: 9, height: 9)
                             Text(item.rawValue)
                                 .font(.caption2.bold())
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.8)
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 8)
                         .frame(maxWidth: .infinity)
-                        .background(theme == item ? item.accentColor.opacity(0.22) : theme.inputBackground)
-                        .foregroundColor(theme.primaryText)
+                        .background(theme == item ? itemAccent.opacity(0.2) : inputBg)
+                        .foregroundColor(primaryText)
                         .cornerRadius(10)
                         .overlay(
                             RoundedRectangle(cornerRadius: 10)
-                                .stroke(theme == item ? item.accentColor : Color.clear, lineWidth: 1.5)
+                                .stroke(theme == item ? itemAccent : Color.clear, lineWidth: 1.5)
                         )
                     }
                 }
             }
 
+            Toggle(isOn: $faceIDEnabled) {
+                Text("Mở khoá bằng Face ID")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(primaryText)
+            }
+            .tint(accent)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(inputBg)
+            .cornerRadius(10)
+
             PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                 HStack {
                     Image(systemName: "photo.on.rectangle.angled")
-                    Text("Đổi ảnh đại diện từ thư viện")
+                    Text("Đổi ảnh đại diện")
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.caption2)
                 }
                 .font(.caption.weight(.semibold))
                 .padding(11)
-                .background(theme.inputBackground)
-                .foregroundColor(theme.primaryText)
+                .background(inputBg)
+                .foregroundColor(primaryText)
                 .cornerRadius(10)
             }
         }
         .padding(14)
-        .background(theme.cardSurface)
-        .cornerRadius(16)
-    }
-
-    private var transferSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Chuyển tiền")
-                .font(.subheadline.bold())
-                .foregroundColor(theme.primaryText)
-
-            TextField("Ngân hàng nhận (VD: Vietcombank, MB)", text: $targetBank)
-                .font(.subheadline)
-                .padding(11)
-                .background(theme.inputBackground)
-                .cornerRadius(10)
-                .foregroundColor(theme.primaryText)
-
-            TextField("Số tài khoản nhận", text: $targetAccount)
-                .font(.subheadline)
-                .keyboardType(.numberPad)
-                .padding(11)
-                .background(theme.inputBackground)
-                .cornerRadius(10)
-                .foregroundColor(theme.primaryText)
-
-            TextField("Số tiền chuyển (VND)", text: $targetAmountText)
-                .font(.subheadline)
-                .keyboardType(.numberPad)
-                .padding(11)
-                .background(theme.inputBackground)
-                .cornerRadius(10)
-                .foregroundColor(theme.primaryText)
-
-            TextField("Nội dung chuyển khoản", text: $targetNote)
-                .font(.subheadline)
-                .padding(11)
-                .background(theme.inputBackground)
-                .cornerRadius(10)
-                .foregroundColor(theme.primaryText)
-
-            Button(action: performTransfer) {
-                Text("Chuyển tiền & Xuất bill")
-                    .font(.subheadline.bold())
-                    .frame(maxWidth: .infinity)
-                    .padding(12)
-                    .background(theme.accentColor)
-                    .foregroundColor(theme.isLight ? .white : .black)
-                    .cornerRadius(12)
-            }
-        }
-        .padding(14)
-        .background(theme.cardSurface)
+        .background(surface)
         .cornerRadius(16)
     }
 
@@ -643,7 +669,7 @@ struct HugiemHomeView: View {
             HStack {
                 Text("Lịch sử giao dịch")
                     .font(.subheadline.bold())
-                    .foregroundColor(theme.primaryText)
+                    .foregroundColor(primaryText)
                 Spacer()
                 Picker("Lọc", selection: $historyFilter) {
                     ForEach(HistoryFilter.allCases) { f in
@@ -651,20 +677,21 @@ struct HugiemHomeView: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .tint(theme.accentColor)
+                .tint(accent)
             }
 
             if filteredHistory.isEmpty {
-                Text("Chưa có giao dịch thuộc mục này.")
+                Text("Chưa có giao dịch.")
                     .font(.caption)
-                    .foregroundColor(theme.secondaryText)
-                    .padding(.vertical, 8)
+                    .foregroundColor(secondaryText)
+                    .padding(.vertical, 6)
             } else {
                 ForEach(filteredHistory) { tx in
                     Button {
                         activeBill = TransferBill(
                             referenceCode: tx.referenceCode,
                             senderAccount: accountNumber,
+                            recipientName: tx.recipientName,
                             recipientAccount: tx.recipientAccount,
                             bankName: tx.bankName,
                             amount: tx.amount,
@@ -675,13 +702,13 @@ struct HugiemHomeView: View {
                     } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(tx.isCredit ? tx.recipientName : "\(tx.bankName) • \(tx.recipientAccount)")
+                                Text(tx.isCredit ? tx.recipientName : "\(tx.recipientName) • \(tx.recipientAccount)")
                                     .font(.caption.bold())
-                                    .foregroundColor(theme.primaryText)
+                                    .foregroundColor(primaryText)
                                     .lineLimit(1)
                                 Text("\(tx.note) • \(tx.timestamp)")
                                     .font(.caption2)
-                                    .foregroundColor(theme.secondaryText)
+                                    .foregroundColor(secondaryText)
                                     .lineLimit(1)
                             }
                             Spacer(minLength: 8)
@@ -691,85 +718,139 @@ struct HugiemHomeView: View {
                         }
                         .padding(.vertical, 6)
                     }
-                    Divider().background(theme.dividerColor)
+                    Divider().background(dividerColor)
                 }
             }
         }
         .padding(14)
-        .background(theme.cardSurface)
+        .background(surface)
         .cornerRadius(16)
     }
 
-    private func deltaMoneySheetView(isAdding: Bool) -> some View {
+    private var addMoneySheetView: some View {
         NavigationStack {
             VStack(spacing: 14) {
-                Text(isAdding ? "Nhập số tiền muốn cộng" : "Nhập số tiền muốn trừ")
-                    .font(.headline)
-                    .foregroundColor(theme.primaryText)
-
-                TextField("Ví dụ: 2000000", text: $moneyDeltaInput)
+                TextField("Số tiền muốn cộng (VND)", text: $addMoneyInput)
                     .keyboardType(.numberPad)
                     .padding(12)
-                    .background(theme.inputBackground)
+                    .background(inputBg)
                     .cornerRadius(12)
-                    .foregroundColor(theme.primaryText)
+                    .foregroundColor(primaryText)
 
-                TextField("Ghi chú (tuỳ chọn)", text: $moneyDeltaNote)
+                TextField("Nội dung ghi chú (tuỳ chọn)", text: $addMoneyNote)
                     .padding(12)
-                    .background(theme.inputBackground)
+                    .background(inputBg)
                     .cornerRadius(12)
-                    .foregroundColor(theme.primaryText)
+                    .foregroundColor(primaryText)
 
                 HStack(spacing: 8) {
                     ForEach([500_000, 1_000_000, 5_000_000], id: \.self) { presetInt in
                         let preset = Double(presetInt)
-                        let label = isAdding ? "+\(presetInt / 1_000)k" : "-\(presetInt / 1_000)k"
-                        Button(label) {
-                            applyBalanceDelta(amount: preset, isAdding: isAdding, customNote: moneyDeltaNote)
+                        Button("+\(presetInt / 1_000)k") {
+                            addFunds(amount: preset, note: addMoneyNote)
                             showAddMoneySheet = false
-                            showSubtractMoneySheet = false
                         }
                         .font(.caption.bold())
                         .frame(maxWidth: .infinity)
                         .padding(10)
-                        .background(theme.accentColor.opacity(0.18))
-                        .foregroundColor(theme.primaryText)
+                        .background(accent.opacity(0.18))
+                        .foregroundColor(primaryText)
                         .cornerRadius(10)
                     }
                 }
 
-                Button(isAdding ? "Xác nhận cộng tiền" : "Xác nhận trừ tiền") {
-                    let clean = moneyDeltaInput.replacingOccurrences(of: "[^0-9]", with: "", options: .regularExpression)
+                Button("Xác nhận cộng tiền") {
+                    let clean = addMoneyInput.replacingOccurrences(of: "[^0-9]", with: "", options: .regularExpression)
                     if let val = Double(clean), val > 0 {
-                        applyBalanceDelta(amount: val, isAdding: isAdding, customNote: moneyDeltaNote)
+                        addFunds(amount: val, note: addMoneyNote)
                         showAddMoneySheet = false
-                        showSubtractMoneySheet = false
                     }
                 }
                 .font(.subheadline.bold())
                 .frame(maxWidth: .infinity)
                 .padding(13)
-                .background(isAdding ? theme.accentColor : Color.red)
-                .foregroundColor(isAdding ? (theme.isLight ? .white : .black) : .white)
+                .background(accent)
+                .foregroundColor(isLight ? .white : .black)
                 .cornerRadius(12)
 
                 Spacer()
             }
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(theme.backgroundGradient.ignoresSafeArea())
-            .navigationTitle(isAdding ? "Cộng tiền" : "Trừ tiền")
+            .background(theme.backgroundGradient(for: screenTone).ignoresSafeArea())
+            .navigationTitle("Cộng tiền")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Đóng") {
-                        showAddMoneySheet = false
-                        showSubtractMoneySheet = false
-                    }
+                    Button("Đóng") { showAddMoneySheet = false }
                 }
             }
         }
-        .preferredColorScheme(theme.isLight ? .light : .dark)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .preferredColorScheme(isLight ? .light : .dark)
+    }
+
+    private var transferSheetView: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 12) {
+                    TextField("Tên người nhận", text: $targetRecipientName)
+                        .textInputAutocapitalization(.words)
+                        .padding(12)
+                        .background(inputBg)
+                        .cornerRadius(12)
+                        .foregroundColor(primaryText)
+
+                    TextField("Số tài khoản nhận", text: $targetAccount)
+                        .keyboardType(.numberPad)
+                        .padding(12)
+                        .background(inputBg)
+                        .cornerRadius(12)
+                        .foregroundColor(primaryText)
+
+                    TextField("Ngân hàng nhận (VD: MB Bank, Vietcombank)", text: $targetBank)
+                        .padding(12)
+                        .background(inputBg)
+                        .cornerRadius(12)
+                        .foregroundColor(primaryText)
+
+                    TextField("Số tiền chuyển (VND)", text: $targetAmountText)
+                        .keyboardType(.numberPad)
+                        .padding(12)
+                        .background(inputBg)
+                        .cornerRadius(12)
+                        .foregroundColor(primaryText)
+
+                    TextField("Nội dung chuyển khoản / Ghi chú", text: $targetNote)
+                        .padding(12)
+                        .background(inputBg)
+                        .cornerRadius(12)
+                        .foregroundColor(primaryText)
+
+                    Button(action: performTransferAndOpenBill) {
+                        Text("Chuyển khoản & Xem bill")
+                            .font(.subheadline.bold())
+                            .frame(maxWidth: .infinity)
+                            .padding(13)
+                            .background(accent)
+                            .foregroundColor(isLight ? .white : .black)
+                            .cornerRadius(12)
+                    }
+                }
+                .padding()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(theme.backgroundGradient(for: screenTone).ignoresSafeArea())
+            .navigationTitle("Chuyển tiền")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Đóng") { showTransferSheet = false }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .preferredColorScheme(isLight ? .light : .dark)
     }
 
     private var qrToolsSheetView: some View {
@@ -785,9 +866,9 @@ struct HugiemHomeView: View {
                     if qrModeTab == 0 {
                         TextField("Nhập nội dung hoặc STK để tạo QR", text: $customQRPayload)
                             .padding(12)
-                            .background(theme.inputBackground)
+                            .background(inputBg)
                             .cornerRadius(10)
-                            .foregroundColor(theme.primaryText)
+                            .foregroundColor(primaryText)
 
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
@@ -798,8 +879,8 @@ struct HugiemHomeView: View {
                                     .font(.caption.bold())
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 7)
-                                    .background(selectedQRBg == style ? theme.accentColor : theme.inputBackground)
-                                    .foregroundColor(selectedQRBg == style ? (theme.isLight ? .white : .black) : theme.primaryText)
+                                    .background(selectedQRBg == style ? accent : inputBg)
+                                    .foregroundColor(selectedQRBg == style ? (isLight ? .white : .black) : primaryText)
                                     .cornerRadius(9)
                                 }
                             }
@@ -813,15 +894,14 @@ struct HugiemHomeView: View {
                         .font(.caption.bold())
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
-                        .background(theme.accentColor.opacity(0.2))
-                        .foregroundColor(theme.primaryText)
+                        .background(accent.opacity(0.2))
+                        .foregroundColor(primaryText)
                         .cornerRadius(10)
 
                         QRCodeBoxView(
                             payload: customQRPayload.isEmpty ? "HGB-QR-\(accountNumber.replacingOccurrences(of: " ", with: ""))" : customQRPayload,
-                            accent: theme.accentColor,
-                            bgStyle: selectedQRBg,
-                            showMascotBadge: showMascot
+                            accent: accent,
+                            bgStyle: selectedQRBg
                         )
                     } else {
                         LiveQRScannerView { scanned in
@@ -831,7 +911,7 @@ struct HugiemHomeView: View {
                         .cornerRadius(14)
                         .overlay(
                             RoundedRectangle(cornerRadius: 14)
-                                .stroke(theme.accentColor, lineWidth: 1.5)
+                                .stroke(accent, lineWidth: 1.5)
                         )
 
                         PhotosPicker(selection: $scanPhotoItem, matching: .images) {
@@ -842,8 +922,8 @@ struct HugiemHomeView: View {
                             .font(.caption.bold())
                             .frame(maxWidth: .infinity)
                             .padding(12)
-                            .background(theme.inputBackground)
-                            .foregroundColor(theme.primaryText)
+                            .background(inputBg)
+                            .foregroundColor(primaryText)
                             .cornerRadius(10)
                         }
 
@@ -851,24 +931,25 @@ struct HugiemHomeView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Đã nhận dạng mã QR:")
                                     .font(.caption2)
-                                    .foregroundColor(theme.secondaryText)
+                                    .foregroundColor(secondaryText)
                                 Text(decoded)
                                     .font(.caption.monospaced().bold())
-                                    .foregroundColor(theme.primaryText)
+                                    .foregroundColor(primaryText)
 
                                 Button("Điền thông tin vào form chuyển tiền") {
                                     applyQRToTransferForm(decoded)
                                     showQRToolsSheet = false
+                                    showTransferSheet = true
                                 }
                                 .font(.caption.bold())
                                 .frame(maxWidth: .infinity)
                                 .padding(10)
-                                .background(theme.accentColor)
-                                .foregroundColor(theme.isLight ? .white : .black)
+                                .background(accent)
+                                .foregroundColor(isLight ? .white : .black)
                                 .cornerRadius(10)
                             }
                             .padding(12)
-                            .background(theme.cardSurface)
+                            .background(surface)
                             .cornerRadius(12)
                         }
                     }
@@ -876,7 +957,7 @@ struct HugiemHomeView: View {
                 .padding()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(theme.backgroundGradient.ignoresSafeArea())
+            .background(theme.backgroundGradient(for: screenTone).ignoresSafeArea())
             .navigationTitle("Tiện ích QR")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -885,7 +966,8 @@ struct HugiemHomeView: View {
                 }
             }
         }
-        .preferredColorScheme(theme.isLight ? .light : .dark)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .preferredColorScheme(isLight ? .light : .dark)
     }
 
     private func billDetailSheet(bill: TransferBill) -> some View {
@@ -893,60 +975,62 @@ struct HugiemHomeView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 42))
+                        .font(.system(size: 44))
                         .foregroundColor(.green)
 
-                    Text("BIÊN LAI GIAO DỊCH")
+                    Text("CHUYỂN TIỀN THÀNH CÔNG")
                         .font(.headline)
-                        .foregroundColor(theme.primaryText)
+                        .foregroundColor(primaryText)
 
                     Text(CurrencyFormatter.vnd(bill.amount))
                         .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundColor(accent)
 
                     VStack(spacing: 8) {
                         billRow("Mã giao dịch", bill.referenceCode)
-                        billRow("Ngân hàng nhận", bill.bankName)
+                        billRow("Người nhận", bill.recipientName)
                         billRow("STK nhận", bill.recipientAccount)
+                        billRow("Ngân hàng nhận", bill.bankName)
                         billRow("STK nguồn", bill.senderAccount)
-                        billRow("Nội dung", bill.note.isEmpty ? "Chuyển khoản HugiemBank" : bill.note)
+                        billRow("Nội dung / Ghi chú", bill.note)
                         billRow("Thời gian", bill.timestamp)
                     }
                     .padding(14)
-                    .background(theme.cardSurface)
+                    .background(surface)
                     .cornerRadius(14)
 
                     QRCodeBoxView(
                         payload: bill.qrPayload,
-                        accent: theme.accentColor,
-                        bgStyle: selectedQRBg,
-                        showMascotBadge: showMascot
+                        accent: accent,
+                        bgStyle: selectedQRBg
                     )
                 }
                 .padding()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(theme.backgroundGradient.ignoresSafeArea())
-            .navigationTitle("Biên lai")
+            .background(theme.backgroundGradient(for: screenTone).ignoresSafeArea())
+            .navigationTitle("Biên lai chuyển tiền")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Đóng") { activeBill = nil }
+                    Button("Xong") { activeBill = nil }
                 }
             }
         }
-        .preferredColorScheme(theme.isLight ? .light : .dark)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .preferredColorScheme(isLight ? .light : .dark)
     }
 
     private func billRow(_ title: String, _ value: String) -> some View {
         HStack {
             Text(title)
                 .font(.caption)
-                .foregroundColor(theme.secondaryText)
+                .foregroundColor(secondaryText)
             Spacer()
             Text(value)
                 .font(.caption.bold())
-                .foregroundColor(theme.primaryText)
+                .foregroundColor(primaryText)
+                .multilineTextAlignment(.trailing)
         }
     }
 
@@ -976,43 +1060,38 @@ struct HugiemHomeView: View {
         }
     }
 
-    private func applyBalanceDelta(amount: Double, isAdding: Bool, customNote: String) {
-        if !isAdding && amount > balance {
-            showBanner("Số dư không đủ để trừ \(CurrencyFormatter.vnd(amount)).", isCredit: false)
-            return
-        }
-
-        if isAdding {
-            balance += amount
-        } else {
-            balance -= amount
-        }
-
-        let trimmed = customNote.trimmingCharacters(in: .whitespacesAndNewlines)
-        let defaultNote = isAdding ? "Cộng tiền tài khoản" : "Trừ tiền tài khoản"
-        let noteText = trimmed.isEmpty ? defaultNote : trimmed
+    private func addFunds(amount: Double, note: String) {
+        balance += amount
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalNote = trimmedNote.isEmpty ? "Cộng tiền tài khoản" : trimmedNote
         let ref = CurrencyFormatter.makeRefCode()
         let now = CurrencyFormatter.nowString()
 
         let tx = BankTransaction(
             referenceCode: ref,
-            recipientName: noteText,
+            recipientName: finalNote,
             recipientAccount: accountNumber,
             bankName: "HugiemBank",
-            note: noteText,
+            note: finalNote,
             amount: amount,
-            isCredit: isAdding,
+            isCredit: true,
             timestamp: now,
-            qrPayload: "HGB|\(isAdding ? "CREDIT" : "DEBIT")|\(ref)|\(Int(amount))"
+            qrPayload: "HGB|CREDIT|\(ref)|\(Int(amount))"
         )
         history.insert(tx, at: 0)
         savePersistedState()
-        showBanner("Biến động: \(isAdding ? "+" : "-")\(CurrencyFormatter.vnd(amount)) • \(noteText)", isCredit: isAdding)
+        showBanner("Biến động: +\(CurrencyFormatter.vnd(amount)) • \(finalNote)", isCredit: true)
     }
 
-    private func performTransfer() {
+    private func performTransferAndOpenBill() {
+        let recipient = targetRecipientName.trimmingCharacters(in: .whitespacesAndNewlines)
         let acct = targetAccount.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanNum = targetAmountText.replacingOccurrences(of: "[^0-9]", with: "", options: .regularExpression)
+
+        guard !recipient.isEmpty else {
+            showBanner("Vui lòng nhập tên người nhận.", isCredit: false)
+            return
+        }
         guard !acct.isEmpty else {
             showBanner("Vui lòng nhập số tài khoản nhận.", isCredit: false)
             return
@@ -1039,7 +1118,7 @@ struct HugiemHomeView: View {
 
         let tx = BankTransaction(
             referenceCode: ref,
-            recipientName: accountHolder,
+            recipientName: recipient.uppercased(),
             recipientAccount: acct,
             bankName: bank,
             note: noteText,
@@ -1051,9 +1130,10 @@ struct HugiemHomeView: View {
         history.insert(tx, at: 0)
         savePersistedState()
 
-        activeBill = TransferBill(
+        let createdBill = TransferBill(
             referenceCode: ref,
             senderAccount: accountNumber,
+            recipientName: recipient.uppercased(),
             recipientAccount: acct,
             bankName: bank,
             amount: amount,
@@ -1062,11 +1142,17 @@ struct HugiemHomeView: View {
             qrPayload: qrCode
         )
 
-        showBanner("Biến động số dư: -\(CurrencyFormatter.vnd(amount)) • STK \(acct)", isCredit: false)
+        showBanner("Biến động: -\(CurrencyFormatter.vnd(amount)) • \(recipient.uppercased())", isCredit: false)
 
+        targetRecipientName = ""
         targetAccount = ""
         targetAmountText = ""
         targetNote = ""
+
+        showTransferSheet = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            activeBill = createdBill
+        }
     }
 
     private func showBanner(_ text: String, isCredit: Bool) {
