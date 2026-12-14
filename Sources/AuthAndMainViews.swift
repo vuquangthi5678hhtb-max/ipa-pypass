@@ -9,6 +9,7 @@ struct HugiemBankRootView: View {
     @State private var screenTone: ScreenTone = .dark
 
     @AppStorage("hgb_has_account") private var hasCreatedAccount: Bool = false
+    @AppStorage("hgb_account_logged_once") private var accountVerifiedOnce: Bool = false
     @AppStorage("hgb_saved_username") private var savedUsername: String = ""
     @AppStorage("hgb_saved_password") private var savedPassword: String = ""
     @AppStorage("hgb_saved_holder") private var savedHolder: String = ""
@@ -21,7 +22,7 @@ struct HugiemBankRootView: View {
             selectedTheme.backgroundGradient(for: screenTone)
                 .ignoresSafeArea()
 
-            if isAuthenticated && hasCreatedAccount {
+            if isAuthenticated && hasCreatedAccount && accountVerifiedOnce {
                 HugiemHomeView(
                     theme: $selectedTheme,
                     screenTone: $screenTone,
@@ -35,11 +36,13 @@ struct HugiemBankRootView: View {
                     theme: $selectedTheme,
                     screenTone: $screenTone,
                     hasCreatedAccount: $hasCreatedAccount,
+                    accountVerifiedOnce: $accountVerifiedOnce,
                     savedUsername: $savedUsername,
                     savedPassword: $savedPassword,
                     savedHolder: $savedHolder,
                     faceIDEnabled: $faceIDEnabled,
                     onSuccess: {
+                        accountVerifiedOnce = true
                         withAnimation(.easeInOut(duration: 0.25)) {
                             isAuthenticated = true
                         }
@@ -57,6 +60,7 @@ struct LoginView: View {
     @Binding var theme: BankTheme
     @Binding var screenTone: ScreenTone
     @Binding var hasCreatedAccount: Bool
+    @Binding var accountVerifiedOnce: Bool
     @Binding var savedUsername: String
     @Binding var savedPassword: String
     @Binding var savedHolder: String
@@ -75,6 +79,9 @@ struct LoginView: View {
     private var surface: Color { theme.cardSurface(for: screenTone) }
     private var primaryText: Color { isLight ? Color(red: 0.08, green: 0.10, blue: 0.14) : .white }
     private var secondaryText: Color { isLight ? Color(red: 0.08, green: 0.10, blue: 0.14).opacity(0.65) : .white.opacity(0.68) }
+    private var canUseFaceID: Bool {
+        hasCreatedAccount && accountVerifiedOnce && faceIDEnabled && !savedUsername.isEmpty && !savedPassword.isEmpty
+    }
 
     var body: some View {
         ScrollView {
@@ -141,7 +148,7 @@ struct LoginView: View {
 
                     if isRegisterMode {
                         Toggle(isOn: $faceIDEnabled) {
-                            Text("Cho phép mở Face ID sau khi tạo & đăng nhập")
+                            Text("Bật mở Face ID sau khi đăng nhập tài khoản")
                                 .font(.caption.weight(.semibold))
                                 .foregroundColor(primaryText)
                         }
@@ -168,7 +175,7 @@ struct LoginView: View {
                             .cornerRadius(12)
                     }
 
-                    if !isRegisterMode && hasCreatedAccount && faceIDEnabled {
+                    if !isRegisterMode && canUseFaceID {
                         Button(action: authenticateWithFaceID) {
                             HStack(spacing: 8) {
                                 Image(systemName: "faceid")
@@ -211,10 +218,11 @@ struct LoginView: View {
         savedPassword = p
         savedHolder = h.isEmpty ? u.uppercased() : h.uppercased()
         hasCreatedAccount = true
+        accountVerifiedOnce = false
         isRegisterMode = false
         passwordInput = ""
         isError = false
-        statusMessage = "Đã tạo tài khoản \(u). Hãy đăng nhập tài khoản/mật khẩu hoặc bật Face ID."
+        statusMessage = "Đã tạo tài khoản \(u). Hãy đăng nhập đúng tài khoản/mật khẩu để kích hoạt Face ID."
     }
 
     private func checkCredentials() {
@@ -236,15 +244,9 @@ struct LoginView: View {
     }
 
     private func authenticateWithFaceID() {
-        guard hasCreatedAccount, !savedUsername.isEmpty, !savedPassword.isEmpty else {
+        guard canUseFaceID else {
             isError = true
-            statusMessage = "Cần có tài khoản hợp lệ trước khi dùng Face ID."
-            return
-        }
-
-        guard faceIDEnabled else {
-            isError = true
-            statusMessage = "Face ID đang tắt cho tài khoản này."
+            statusMessage = "Cần tạo tài khoản và đăng nhập thành công trước khi dùng Face ID."
             return
         }
 
@@ -257,10 +259,12 @@ struct LoginView: View {
             return
         }
 
+        let targetUser = savedUsername
         context.evaluatePolicy(
             .deviceOwnerAuthenticationWithBiometrics,
-            localizedReason: "Xác thực Face ID cho tài khoản \(savedUsername)"
+            localizedReason: "Xác thực Face ID cho tài khoản \(targetUser)"
         ) { success, err in
+            let message = err?.localizedDescription ?? "Xác thực Face ID thất bại."
             Task { @MainActor in
                 if success {
                     isError = false
@@ -268,7 +272,7 @@ struct LoginView: View {
                     onSuccess()
                 } else {
                     isError = true
-                    statusMessage = err?.localizedDescription ?? "Xác thực Face ID thất bại."
+                    statusMessage = message
                 }
             }
         }
@@ -282,8 +286,8 @@ struct HugiemHomeView: View {
     @Binding var faceIDEnabled: Bool
     let onLogout: () -> Void
 
-    private static let balanceKey = "hgb_balance_v3"
-    private static let historyKey = "hgb_history_v3"
+    private static let balanceKey = "hgb_balance_v4"
+    private static let historyKey = "hgb_history_v4"
 
     @State private var accountNumber = "8888 2406 2026"
     @State private var balance: Double = 15_000_000
