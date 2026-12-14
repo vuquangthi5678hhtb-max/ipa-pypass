@@ -1,15 +1,13 @@
 name: build
 
-"on":
+on:
   push:
-    branches:
-      - main
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: macos-latest
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -22,7 +20,8 @@ jobs:
 
       - name: Build App (Unsigned)
         run: |
-          xcodebuild clean build \
+          set -o pipefail
+          xcodebuild \
             -project HugiemBank.xcodeproj \
             -scheme HugiemBank \
             -configuration Release \
@@ -30,16 +29,17 @@ jobs:
             -derivedDataPath build \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            build
 
       - name: Package IPA
         run: |
-          mkdir -p Payload
-          cp -r build/Build/Products/Release-iphoneos/HugiemBank.app Payload/
-          zip -r HugiemBank.ipa Payload
+          mkdir -p build/Payload
+          cp -R "build/Build/Products/Release-iphoneos/HugiemBank.app" build/Payload/
+          cd build && zip -r ../HugiemBank-unsigned.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: HugiemBank-IPA
-          path: HugiemBank.ipa
+          path: HugiemBank-unsigned.ipa
