@@ -3,7 +3,6 @@ options:
   bundleIdPrefix: com.hungiem
   deploymentTarget:
     iOS: "17.0"
-  xcodeVersion: "26.6"
   createIntermediateGroups: true
 
 settings:
